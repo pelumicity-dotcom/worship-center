@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Worship Center</title>
+  <style>
+    body { font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #4a90e2, #9013fe); margin:0; padding:20px; color:#333; }
+    .container { max-width:600px; margin:auto; background:white; padding:25px; border-radius:18px; box-shadow:0px 10px 30px rgba(0,0,0,0.15); animation: fadeIn 0.8s ease; }
+    h2 { text-align:center; color:#4a90e2; font-size:28px; margin-bottom:10px; font-weight:700; }
+    h3 { margin-top:25px; color:#9013fe; font-weight:600; }
+    input, select, button { width:100%; padding:12px; margin:10px 0; border-radius:10px; border:1px solid #ccc; font-size:15px; }
+    button { background:#4a90e2; color:white; font-weight:600; cursor:pointer; transition:0.3s; border:none; }
+    button:hover { background:#357ABD; }
+    video { width:100%; margin-top:10px; border-radius:15px; }
+    #profilePreview { width:80px; height:80px; border-radius:50%; display:none; margin-top:10px; object-fit:cover; }
+    @keyframes fadeIn { from {opacity:0; transform:translateY(20px);} to {opacity:1; transform:translateY(0);} }
+
+    /* TikTok-style posts */
+    .post { position: relative; background: #fff; padding: 15px; border-radius: 20px; margin: 20px 0; border: 1px solid #ddd; box-shadow: 0px 6px 20px rgba(0,0,0,0.15); display: flex; flex-direction: column; align-items: center; transition: transform 0.3s ease; }
+    .post:hover { transform: scale(1.02); }
+    .post-header { display:flex; align-items:center; width:100%; gap:10px; margin-bottom:10px; }
+    .post-header img { width:50px; height:50px; border-radius:50%; object-fit:cover; }
+    .post-header .user-info { display:flex; flex-direction:column; }
+    .deleteBtn { margin-left:auto; background:red; padding:5px 10px; border-radius:10px; font-size:12px; color:white; border:none; cursor:pointer; }
+    .deleteBtn:hover { background:#b30000; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Worship Center</h2>
+
+    <!-- Registration -->
+    <h3>Register</h3>
+    <input type="text" id="name" placeholder="Enter your name" />
+    <select id="region">
+      <option value="">Select Region</option>
+      <option>North</option>
+      <option>South</option>
+      <option>East</option>
+      <option>West</option>
+    </select>
+    <label for="profilePic">Upload Profile Picture</label>
+    <input type="file" id="profilePic" accept="image/*" />
+    <img id="profilePreview" src="" alt="Preview" />
+    <button id="registerBtn">Register</button>
+
+    <!-- User Section -->
+    <div id="userSection" style="display:none;">
+      <h3>Post 30 Seconds Video</h3>
+      <input type="file" id="videoInput" accept="video/*" />
+      <button id="postVideoBtn">Post Video</button>
+
+      <h3>Feed</h3>
+      <div id="feed"></div>
+    </div>
+  </div>
+
+  <script>
+    let profileDataURL = '';
+
+    const profilePicInput = document.getElementById('profilePic');
+    const profilePreview = document.getElementById('profilePreview');
+    const registerBtn = document.getElementById('registerBtn');
+    const userSection = document.getElementById('userSection');
+    const videoInput = document.getElementById('videoInput');
+    const postVideoBtn = document.getElementById('postVideoBtn');
+    const feed = document.getElementById('feed');
+
+    // Preview profile picture
+    profilePicInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function() {
+        profilePreview.src = reader.result;
+        profilePreview.style.display = 'block';
+        profileDataURL = reader.result;
+      }
+      reader.readAsDataURL(file);
+    });
+
+    // Register user
+    registerBtn.addEventListener('click', function() {
+      const name = document.getElementById('name').value;
+      const region = document.getElementById('region').value;
+
+      if (!name || !region || !profileDataURL) return alert('Please fill all fields and upload a profile picture');
+
+      const user = { name, region, pic: profileDataURL };
+      localStorage.setItem('user', JSON.stringify(user));
+      userSection.style.display = 'block';
+      loadFeed();
+    });
+
+    // Post video
+    postVideoBtn.addEventListener('click', function() {
+      const file = videoInput.files[0];
+      if (!file) return alert('Select a video');
+
+      const url = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.src = url;
+      video.preload = 'metadata';
+
+      video.onloadedmetadata = () => {
+        if (video.duration > 30) return alert('Video must be 30 seconds or less');
+
+        const user = JSON.parse(localStorage.getItem('user'));
+        const posts = JSON.parse(localStorage.getItem('posts') || '[]');
+
+        posts.push({ name: user.name, region: user.region, pic: user.pic, video: url });
+        localStorage.setItem('posts', JSON.stringify(posts));
+        loadFeed();
+      };
+    });
+
+    // Load feed with delete functionality
+    function loadFeed() {
+      const user = JSON.parse(localStorage.getItem('user'));
+      const posts = JSON.parse(localStorage.getItem('posts') || '[]');
+      feed.innerHTML = '';
+
+      const filtered = posts.filter(p => p.region === user.region);
+
+      filtered.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'post';
+        const isOwner = p.name === user.name && p.region === user.region;
+
+        div.innerHTML = `
+          <div class="post-header">
+            <img src="${p.pic}" alt="${p.name}">
+            <div class="user-info">
+              <strong>${p.name}</strong>
+              <span style="font-size:12px;color:#666;">${p.region}</span>
+            </div>
+            ${isOwner ? `<button class="deleteBtn" data-index="${i}">Delete</button>` : ''}
+          </div>
+          <video controls src="${p.video}"></video>
+        `;
+        feed.appendChild(div);
+      });
+
+      // Add delete button events
+      document.querySelectorAll('.deleteBtn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const idx = parseInt(this.dataset.index);
+          const posts = JSON.parse(localStorage.getItem('posts') || '[]');
+          posts.splice(idx, 1);
+          localStorage.setItem('posts', JSON.stringify(posts));
+          loadFeed();
+        });
+      });
+    }
+  </script>
+</body>
+</html>
